@@ -3,8 +3,7 @@
  *
  * Usage:
  *   npx tsx scripts/admin/apply-sql.ts path/to.sql
- *   npx tsx scripts/admin/apply-sql.ts --workspace path/to.sql
- *   # or DATABASE_URL / SUPABASE_DB_PASSWORD / WORKSPACE_DATABASE_URL
+ *   # or DATABASE_URL / SUPABASE_DB_PASSWORD
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -14,12 +13,11 @@ dotenv.config({ path: ".env.local" });
 dotenv.config({ path: ".env" });
 
 const args = process.argv.slice(2);
-const workspace = args.includes("--workspace");
-const fileArg = args.find((a) => a !== "--workspace");
+const fileArg = args[0];
 
 if (!fileArg) {
   console.error(
-    "Usage: npx tsx scripts/admin/apply-sql.ts [--workspace] <path-to.sql>",
+    "Usage: npx tsx scripts/admin/apply-sql.ts <path-to.sql>",
   );
   process.exit(1);
 }
@@ -28,31 +26,20 @@ const sqlPath = path.resolve(fileArg);
 const sql = fs.readFileSync(sqlPath, "utf8");
 
 const siteUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const workspaceUrl = process.env.WORKSPACE_SUPABASE_URL ?? "";
 
-const projectRef = workspace
-  ? process.env.WORKSPACE_PROJECT_REF ||
-    workspaceUrl.replace(/^https?:\/\//, "").split(".")[0]
-  : process.env.SUPABASE_PROJECT_REF ||
-    siteUrl.replace(/^https?:\/\//, "").split(".")[0];
+const projectRef =
+  process.env.SUPABASE_PROJECT_REF ||
+  siteUrl.replace(/^https?:\/\//, "").split(".")[0];
 
-const accessToken = workspace
-  ? process.env.WORKSPACE_SUPABASE_ACCESS_TOKEN ||
-    process.env.SUPABASE_ACCESS_TOKEN
-  : process.env.SUPABASE_ACCESS_TOKEN;
+const accessToken = process.env.SUPABASE_ACCESS_TOKEN;
 
 async function viaPostgres(): Promise<boolean> {
-  const url = workspace
-    ? process.env.WORKSPACE_DATABASE_URL ||
-      process.env.WORKSPACE_SUPABASE_DB_URL ||
-      (process.env.WORKSPACE_SUPABASE_DB_PASSWORD && projectRef
-        ? `postgresql://postgres.${projectRef}:${encodeURIComponent(process.env.WORKSPACE_SUPABASE_DB_PASSWORD)}@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres`
-        : null)
-    : process.env.DATABASE_URL ||
-      process.env.SUPABASE_DB_URL ||
-      (process.env.SUPABASE_DB_PASSWORD && projectRef
-        ? `postgresql://postgres.${projectRef}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD)}@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres`
-        : null);
+  const url =
+    process.env.DATABASE_URL ||
+    process.env.SUPABASE_DB_URL ||
+    (process.env.SUPABASE_DB_PASSWORD && projectRef
+      ? `postgresql://postgres.${projectRef}:${encodeURIComponent(process.env.SUPABASE_DB_PASSWORD)}@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres`
+      : null);
   if (!url) return false;
 
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -74,7 +61,7 @@ async function viaPostgres(): Promise<boolean> {
   try {
     await client.query(sql);
     console.log(
-      `Applied via Postgres${workspace ? " (workspace)" : ""}: ${sqlPath}`,
+      `Applied via Postgres: ${sqlPath}`,
     );
     return true;
   } finally {
@@ -101,19 +88,13 @@ async function viaManagementApi(): Promise<boolean> {
     throw new Error(`Management API ${res.status}: ${text}`);
   }
   console.log(
-    `Applied via Management API${workspace ? " (workspace)" : ""}: ${sqlPath} (ref=${projectRef})`,
+    `Applied via Management API: ${sqlPath} (ref=${projectRef})`,
   );
   if (text) console.log(text.slice(0, 800));
   return true;
 }
 
 async function main() {
-  if (workspace && !workspaceUrl && !process.env.WORKSPACE_PROJECT_REF) {
-    console.warn(
-      "Warning: WORKSPACE_SUPABASE_URL / WORKSPACE_PROJECT_REF not set.",
-    );
-  }
-
   try {
     if (await viaManagementApi()) return;
   } catch (e) {
@@ -128,9 +109,7 @@ async function main() {
     console.warn("Postgres path failed:", e instanceof Error ? e.message : e);
   }
   console.error(
-    workspace
-      ? "Could not apply Workspace SQL. Set SUPABASE_ACCESS_TOKEN (or WORKSPACE_SUPABASE_ACCESS_TOKEN) and WORKSPACE_SUPABASE_URL, or WORKSPACE_DATABASE_URL."
-      : "Could not apply SQL. Set SUPABASE_ACCESS_TOKEN, or DATABASE_URL / SUPABASE_DB_PASSWORD.",
+    "Could not apply SQL. Set SUPABASE_ACCESS_TOKEN, or DATABASE_URL / SUPABASE_DB_PASSWORD.",
   );
   process.exit(1);
 }

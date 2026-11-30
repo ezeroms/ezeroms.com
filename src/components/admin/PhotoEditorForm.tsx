@@ -9,7 +9,7 @@ import { ignorePasswordManagersProps } from "@/lib/admin/password-managers";
 import {
   nowDatetimeLocalValue,
   toDatetimeLocalValue,
-} from "@/lib/workspace/labels";
+} from "@/lib/admin/datetime";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

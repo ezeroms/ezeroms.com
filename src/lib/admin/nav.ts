@@ -42,68 +42,6 @@ export type AdminNavSection = {
 
 export const adminNavSections: AdminNavSection[] = [
   {
-    id: "workspace",
-    label: "Workspace",
-    items: [
-      {
-        href: "/admin/workspace/",
-        label: "Dashboard",
-        description: "今日の予定・Tasks・Docsの入口",
-        status: "ready",
-        icon: "layout-dashboard",
-      },
-      {
-        href: "/admin/workspace/calendar/",
-        label: "Calendar",
-        description: "週グリッドで予定を確認",
-        status: "ready",
-        icon: "calendar",
-      },
-      {
-        href: "/admin/workspace/tasks/",
-        label: "Tasks",
-        description: "タスクの管理",
-        status: "ready",
-        icon: "check-square",
-      },
-      {
-        href: "/admin/workspace/docs/",
-        label: "Docs",
-        description: "非公開メモ・資料",
-        status: "ready",
-        icon: "files",
-      },
-      {
-        href: "/admin/workspace/tags/",
-        label: "Tags",
-        description: "タグのグループと並び順",
-        status: "ready",
-        icon: "tags",
-      },
-      {
-        href: "/admin/workspace/contacts/",
-        label: "Contacts",
-        description: "人・名刺・仕事の連絡先",
-        status: "ready",
-        icon: "user",
-      },
-      {
-        href: "/admin/workspace/friends/",
-        label: "Friends",
-        description: "交友録（Friend フラグ）",
-        status: "ready",
-        icon: "users",
-      },
-      {
-        href: "/admin/workspace/activities/",
-        label: "Activities",
-        description: "Activity 一覧",
-        status: "ready",
-        icon: "tags",
-      },
-    ],
-  },
-  {
     id: "site",
     label: "Site",
     items: [
@@ -273,7 +211,7 @@ export function flattenAdminNav(): AdminNavItem[] {
 
 export function findAdminNavItem(pathname: string): AdminNavItem | undefined {
   const normalized = pathname.endsWith("/") ? pathname : `${pathname}/`;
-  // Prefer longest matching href so /admin/workspace/calendar/ wins over /admin/workspace/
+  // Prefer longest matching href so nested routes win over their parents
   const matches = flattenAdminNav().filter(
     (item) =>
       normalized === item.href || normalized.startsWith(item.href),

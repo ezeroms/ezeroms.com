@@ -66,10 +66,6 @@ const icons: Record<AdminNavItem["icon"], LucideIcon> = {
 
 function isActive(pathname: string, href: string) {
   const path = pathname.endsWith("/") ? pathname : `${pathname}/`;
-  // Exact match for nested workspace routes so Dashboard doesn't stay active on Calendar etc.
-  if (href === "/admin/workspace/") {
-    return path === "/admin/workspace/";
-  }
   return path === href || path.startsWith(href);
 }
 
@@ -157,7 +153,7 @@ export function AdminSidebar({ userEmail }: { userEmail: string | null }) {
     <aside className="admin-sidebar flex h-screen w-56 shrink-0 flex-col border-0 border-r border-solid border-[rgba(0,0,0,0.08)] bg-card">
       <div className="border-b border-border px-4 pb-4 pt-6">
         <Link
-          href="/admin/workspace/"
+          href="/admin/diary/"
           className="block opacity-100 transition-opacity hover:opacity-60"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -1,4 +1,4 @@
-const FALLBACK = "/admin/workspace/";
+const FALLBACK = "/admin/diary/";
 
 /**
  * `/admin` 配下の相対パスだけ通す。

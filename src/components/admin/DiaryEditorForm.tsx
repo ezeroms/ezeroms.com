@@ -19,7 +19,7 @@ import { uploadBodyMedia } from "@/lib/media/upload-body-media";
 import {
   nowDatetimeLocalValue,
   toDatetimeLocalValue,
-} from "@/lib/workspace/labels";
+} from "@/lib/admin/datetime";
 import { OgImageField } from "@/components/admin/OgImageField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

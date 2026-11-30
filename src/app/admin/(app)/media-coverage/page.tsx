@@ -36,7 +36,7 @@ export default async function AdminMediaCoveragePage() {
       <AdminComingSoon>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">
-            <Link href="/admin/workspace/">Workspace へ</Link>
+            <Link href="/admin/diary/">Diary へ</Link>
           </Button>
         </div>
       </AdminComingSoon>

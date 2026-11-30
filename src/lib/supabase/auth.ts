@@ -72,6 +72,6 @@ export async function requireSessionUser(): Promise<User> {
 export async function requireAdminPage(): Promise<User> {
   const user = await getSessionUser();
   if (user) return user;
-  const pathname = (await headers()).get("x-pathname") || "/admin/workspace/";
+  const pathname = (await headers()).get("x-pathname") || "/admin/diary/";
   redirect(`/admin/login/?next=${encodeURIComponent(safeAdminNextPath(pathname))}`);
 }
