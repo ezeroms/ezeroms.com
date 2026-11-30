@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-/** Legacy Overview dashboard — Workspace is the admin home. */
+/** 管理画面のホームは日記（タスクや人の管理は ezeroms.studio に移した） */
 export default function AdminIndexPage() {
-  redirect("/admin/workspace/");
+  redirect("/admin/diary/");
 }

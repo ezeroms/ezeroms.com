@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { OgImageField } from "@/components/admin/OgImageField";
 import { ignorePasswordManagersProps } from "@/lib/admin/password-managers";
-import { dateOnlyValue } from "@/lib/workspace/labels";
+import { dateOnlyValue } from "@/lib/admin/datetime";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
