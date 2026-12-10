@@ -98,7 +98,8 @@ export function repairLiteralMarkdownInHtml(html: string): string {
     .replace(/<h([1-6])[^>]*>/gi, (_m, level: string) => `${"#".repeat(Number(level))} `)
     .replace(/<\/li>/gi, "\n")
     .replace(/<li[^>]*>/gi, "* ")
-    .replace(/<\/?(ul|ol|blockquote|pre|code|strong|em|b|i|span)[^>]*>/gi, "")
+    // \b が無いと `i` が `<img>` に、`b` が `<br>` などにも当たって画像が消える
+    .replace(/<\/?(ul|ol|blockquote|pre|code|strong|em|b|i|span)\b[^>]*>/gi, "")
     .replace(/<a\b[^>]*\bhref=(["'])([^"']+)\1[^>]*>([\s\S]*?)<\/a>/gi, "[$3]($2)")
     .replace(/<img\b[^>]*\bsrc=(["'])([^"']+)\1[^>]*(?:\s+alt=(["'])([^"']*)\3)?[^>]*\/?>/gi,
       (_m, _q, src: string, _aq?: string, alt?: string) =>

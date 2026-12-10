@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "@tiptap/extension-image";
 import {
   NodeViewWrapper,
   ReactNodeViewRenderer,
@@ -8,6 +7,7 @@ import {
 } from "@tiptap/react";
 import { ignorePasswordManagersProps } from "@/lib/admin/password-managers";
 import { cn } from "@/lib/cn";
+import { BodyImage } from "@/lib/editor/extensions";
 
 function AdminRichTextImageView({
   node,
@@ -64,38 +64,9 @@ function AdminRichTextImageView({
 }
 
 /**
- * ブロック画像。title を注釈として保持し、エディタ下に入力欄を出す。
- * 保存 HTML は通常の `<img title>`（公開側で figure 化する）。
+ * ブロック画像（スキーマは共通の BodyImage）。注釈の入力欄付きのビューを足す。
  */
-export const EditorImage = Image.extend({
-  atom: true,
-  parseHTML() {
-    return [
-      {
-        tag: "figure",
-        getAttrs(node) {
-          if (!(node instanceof HTMLElement)) return false;
-          const img = node.querySelector("img");
-          if (!img) return false;
-          const src = img.getAttribute("src");
-          if (!src) return false;
-          const caption = (
-            img.getAttribute("title") ||
-            node.querySelector("figcaption")?.textContent ||
-            ""
-          ).trim();
-          return {
-            src,
-            alt: img.getAttribute("alt"),
-            title: caption || null,
-            width: img.getAttribute("width"),
-            height: img.getAttribute("height"),
-          };
-        },
-      },
-      ...(this.parent?.() ?? []),
-    ];
-  },
+export const EditorImage = BodyImage.extend({
   addNodeView() {
     return ReactNodeViewRenderer(AdminRichTextImageView, {
       stopEvent({ event }) {

@@ -12,6 +12,7 @@ import { excerptFromHtml } from "@/lib/admin/list-format";
 import { loadWritingSection } from "@/lib/content/queries";
 import { requireAdminPage } from "@/lib/supabase/auth";
 import { getSupabaseAdmin, hasSupabaseConfig } from "@/lib/supabase/server";
+import { storedBodyJson } from "@/lib/admin/body-input";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function AdminDiaryListPage() {
     let { data, error } = await getSupabaseAdmin()
       .from("diary")
       .select(
-        "slug, date, status, diary_tag, body_html, body_md, og_image",
+        "slug, date, status, diary_tag, body_html, body_md, body_json, og_image",
       )
       .eq("is_deleted", false)
       .order("date", { ascending: false })
@@ -66,6 +67,7 @@ export default async function AdminDiaryListPage() {
           editor: {
             slug,
             body_md: bodyMd,
+            body_json: storedBodyJson(row.body_json),
             date,
             tags: tags.join(", "),
             status: status === "draft" ? "draft" : "published",

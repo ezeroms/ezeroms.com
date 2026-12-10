@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import type { JSONContent } from "@tiptap/react";
 import {
   AdminRichTextEditor,
   type AdminRichTextEditorHandle,
@@ -35,6 +36,8 @@ export type ColumnEditorInitial = {
   slug: string;
   title: string;
   body_md: string;
+  /** 保存済みの本文 JSON（未移行の記事は null で、Markdown から開く） */
+  body_json?: JSONContent | null;
   date: string;
   tags: string;
   status: "published" | "draft";
@@ -88,6 +91,22 @@ export function ColumnEditorForm({
 
   const [title, setTitle] = useState(baseline.title);
   const [bodyMd, setBodyMd] = useState(baseline.bodyMd);
+  /** エディタを作り直すとき（集中モードの切り替え）に渡す本文 JSON */
+  const [bodyJson, setBodyJson] = useState<JSONContent | null>(
+    initial?.body_json ?? null,
+  );
+  const baselineSyncedRef = useRef(false);
+
+  /**
+   * エディタで開いた直後の Markdown を変更検知の基準にする
+   * （保存済み Markdown とエディタの出力の細かな差で「未保存」にならないように）。
+   */
+  function onEditorReady(markdown: string) {
+    if (baselineSyncedRef.current) return;
+    baselineSyncedRef.current = true;
+    setBodyMd(markdown);
+    setBaseline((current) => ({ ...current, bodyMd: markdown }));
+  }
   const [date, setDate] = useState(baseline.date);
   const [tags, setTags] = useState(baseline.tags);
   const [ogImage, setOgImage] = useState(baseline.ogImage);
@@ -114,6 +133,8 @@ export function ColumnEditorForm({
   function setFocusMode(next: boolean) {
     const latest = editorRef.current?.getMarkdown();
     if (latest != null) setBodyMd(latest);
+    const latestJson = editorRef.current?.getJSON();
+    if (latestJson) setBodyJson(latestJson);
     if (onFocusModeChange) onFocusModeChange(next);
     else setInternalFocusMode(next);
   }
@@ -174,6 +195,7 @@ export function ColumnEditorForm({
     e.preventDefault();
     if (loading) return;
     const markdown = editorRef.current?.getMarkdown() ?? bodyMd;
+    const json = editorRef.current?.getJSON() ?? bodyJson;
     if (markdown !== bodyMd) setBodyMd(markdown);
     const nextDirty =
       title !== baseline.title ||
@@ -192,6 +214,7 @@ export function ColumnEditorForm({
     try {
       const payload = {
         title,
+        body_json: json,
         body_md: markdown,
         date: new Date(date).toISOString(),
         tags,
@@ -215,6 +238,7 @@ export function ColumnEditorForm({
         return;
       }
       if (data.item?.slug) setSavedSlug(data.item.slug);
+      if (json) setBodyJson(json);
       setBaseline({
         title,
         bodyMd: markdown,
@@ -274,8 +298,11 @@ export function ColumnEditorForm({
             id="column-body"
             value={bodyMd}
             onChange={setBodyMd}
+            initialJson={bodyJson}
+            onReady={onEditorReady}
+            blocks
             disabled={loading}
-            placeholder="本文を書く…"
+            placeholder="本文を書く…（「/」でブロックを追加）"
             minHeightClassName="min-h-[280px]"
             allowVideo
             onUploadImage={uploadBodyImage}
@@ -351,8 +378,11 @@ export function ColumnEditorForm({
               id="column-body-focus"
               value={bodyMd}
               onChange={setBodyMd}
+              initialJson={bodyJson}
+              onReady={onEditorReady}
+              blocks
               disabled={loading}
-              placeholder="本文を書く…"
+              placeholder="本文を書く…（「/」でブロックを追加）"
               variant="document"
               minHeightClassName="min-h-[12rem]"
               allowVideo

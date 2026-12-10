@@ -1,5 +1,7 @@
 import { marked } from "marked";
 import TurndownService from "turndown";
+import { linkCardHtml, readLinkCardElement } from "@/lib/editor/link-card";
+import { youtubeIdFrom, youtubeShortcode } from "@/lib/editor/youtube";
 
 const turndown = new TurndownService({
   headingStyle: "atx",
@@ -7,6 +9,26 @@ const turndown = new TurndownService({
   codeBlockStyle: "fenced",
   emDelimiter: "*",
   strongDelimiter: "**",
+});
+
+/**
+ * 本文の `<` や `&lt;` のような文字列は、そのまま Markdown に書くと
+ * marked が HTML として扱って消してしまう。実体参照にして文字として残す。
+ */
+const baseEscape = turndown.escape.bind(turndown);
+turndown.escape = (text: string) =>
+  baseEscape(text)
+    .replace(/&(?=#?[0-9A-Za-z]+;)/g, "&amp;")
+    .replace(/</g, "&lt;");
+
+/** 打ち消し線（GFM の `~~`。marked は既定で `<del>` にする） */
+turndown.addRule("strikethrough", {
+  filter(node) {
+    return ["S", "DEL", "STRIKE"].includes(node.nodeName);
+  },
+  replacement(content) {
+    return content.trim() ? `~~${content}~~` : content;
+  },
 });
 
 function markdownImageTitle(title: string): string {
@@ -51,6 +73,52 @@ turndown.addRule("videos", {
     if (!src) return "";
     const safe = src.replace(/"/g, "%22");
     return `\n\n<video src="${safe}" controls playsinline preload="metadata" loop></video>\n\n`;
+  },
+});
+
+/**
+ * リンクカードは Markdown に記法が無いので、公開 HTML のまま 1 行の
+ * HTML ブロックとして残す（marked はそのまま通し、エディタは data-* から復元する）。
+ */
+turndown.addRule("linkCards", {
+  filter(node) {
+    return (
+      node.nodeName === "DIV" &&
+      (node as HTMLElement).hasAttribute("data-link-card")
+    );
+  },
+  replacement(_content, node) {
+    const attrs = readLinkCardElement(node as HTMLElement);
+    return attrs ? `\n\n${linkCardHtml(attrs)}\n\n` : "";
+  },
+});
+
+/**
+ * YouTube 埋め込み（エディタのブロック・既存記事の iframe）は、
+ * 公開時に埋め込みへ展開される `[](youtube:ID)` にする。
+ * ルールが無いと turndown は iframe を捨て、保存し直すと動画が消えていた。
+ */
+function youtubeIdOfElement(el: HTMLElement): string | null {
+  if (el.nodeName === "IFRAME") return youtubeIdFrom(el.getAttribute("src"));
+  if (el.nodeName !== "DIV") return null;
+  const isEmbed =
+    el.hasAttribute("data-youtube-id") ||
+    (el.getAttribute("class") ?? "").split(/\s+/).includes("youtube-embed");
+  if (!isEmbed) return null;
+  const dataId = el.getAttribute("data-youtube-id");
+  return (
+    (dataId ? youtubeIdFrom(`youtube:${dataId}`) : null) ??
+    youtubeIdFrom(el.querySelector("iframe")?.getAttribute("src"))
+  );
+}
+
+turndown.addRule("youtubeEmbeds", {
+  filter(node) {
+    return youtubeIdOfElement(node as HTMLElement) != null;
+  },
+  replacement(_content, node) {
+    const id = youtubeIdOfElement(node as HTMLElement);
+    return id ? `\n\n${youtubeShortcode(id)}\n\n` : "";
   },
 });
 
@@ -113,11 +181,17 @@ function normalizeEmptyParagraphsForTurndown(html: string): string {
       /<p\b[^>]*class=["'][^"']*\brt-blank\b[^"']*["'][^>]*>[\s\S]*?<\/p>/gi,
       "<p><br></p>",
     )
-    .replace(/<p>(?:\s|&nbsp;|\u00a0)*<\/p>/gi, "<p><br></p>")
+    // TextAlign が `style="text-align: left;"` を付けるので、属性付きの段落も対象にする
+    .replace(/<p\b[^>]*>(?:\s|&nbsp;|\u00a0)*<\/p>/gi, "<p><br></p>")
     .replace(
-      /<p>(?:\s|&nbsp;|\u00a0)*(?:<br\b[^>]*>\s*)+<\/p>/gi,
+      /<p\b[^>]*>(?:\s|&nbsp;|\u00a0)*(?:<br\b[^>]*>\s*)+<\/p>/gi,
       "<p><br></p>",
     );
+}
+
+/** 空段落だけの HTML（エディタが空のときの getHTML） */
+function isOnlyEmptyParagraphs(html: string): boolean {
+  return /^(?:<p\b[^>]*>(?:\s|&nbsp;|\u00a0|<br\b[^>]*>)*<\/p>\s*)+$/i.test(html);
 }
 
 function isVisuallyEmptyParagraph(node: HTMLElement): boolean {
@@ -146,6 +220,9 @@ function isImageLikeNode(node: ChildNode | null): boolean {
   if (el.nodeName === "IMG" || el.nodeName === "FIGURE" || el.nodeName === "VIDEO") {
     return true;
   }
+  // リンクカードも画像と同じく、隣の空段落を空行として残さない
+  if (el.nodeName === "DIV" && el.hasAttribute("data-link-card")) return true;
+  if (el.nodeName === "IFRAME" || (el.nodeName === "DIV" && el.hasAttribute("data-youtube-id"))) return true;
   if (el.nodeName !== "P") return false;
   const text = (el.textContent ?? "")
     .replace(/\u00a0/g, " ")
@@ -289,26 +366,31 @@ export function expandAlignBlocks(md: string): string {
   );
 }
 
+/**
+ * 1 段落まるごとの `[](youtube:ID)`（marked では空のリンク段落）を、
+ * エディタの YouTube ブロックとして読める要素にする（段落の殻を残さない）。
+ */
+function youtubeShortcodeParagraphsToBlocks(html: string): string {
+  return html.replace(
+    /<p>\s*<a\b[^>]*\bhref=(["'])youtube:([\w-]{11})\1[^>]*>[^<]*<\/a>\s*<\/p>/gi,
+    (_m, _q, id: string) => `<div data-youtube-id="${id}"></div>`,
+  );
+}
+
 /** Markdown → HTML for TipTap initial / sync content. */
 export function markdownToEditorHtml(md: string): string {
   const trimmed = stripNbspBesideImagesInMarkdown(expandAlignBlocks(md.trim()));
   if (!trimmed) return "";
   const parsed = marked.parse(trimmed, { async: false }) as string;
   return stripEmptyParagraphsBesideImagesInHtml(
-    spacerParagraphsToEditorHtml(parsed),
+    spacerParagraphsToEditorHtml(youtubeShortcodeParagraphsToBlocks(parsed)),
   );
 }
 
 /** TipTap HTML → Markdown for bio_md storage. */
 export function editorHtmlToMarkdown(html: string): string {
   const trimmed = html.trim();
-  if (
-    !trimmed ||
-    trimmed === "<p></p>" ||
-    trimmed === "<p><br></p>" ||
-    trimmed === '<p><br class="ProseMirror-trailingBreak"></p>' ||
-    trimmed === "<p>&nbsp;</p>"
-  ) {
+  if (!trimmed || isOnlyEmptyParagraphs(trimmed)) {
     return "";
   }
   const normalized = normalizeEmptyParagraphsForTurndown(trimmed);

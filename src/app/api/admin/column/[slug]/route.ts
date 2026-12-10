@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import {
   htmlToEditableMarkdown,
-  markdownToHtml,
   monthKeyFromDate,
   parseTagList,
 } from "@/lib/admin/content";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { requireAdminSession } from "@/lib/admin/require-admin";
+import {
+  resolveBodyInput,
+  storedBodyJson,
+  type BodyInput,
+} from "@/lib/admin/body-input";
 
 type RouteParams = { params: Promise<{ slug: string }> };
 
@@ -19,7 +23,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   const { data, error } = await getSupabaseAdmin()
     .from("column")
     .select(
-      "id, slug, title, date, column_tag, og_image, status, body_html, published_at, updated_at",
+      "id, slug, title, date, column_tag, og_image, status, body_html, body_json, published_at, updated_at",
     )
     .eq("slug", slug)
     .eq("is_deleted", false)
@@ -36,6 +40,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     item: {
       ...data,
       body_md: htmlToEditableMarkdown((data.body_html as string) ?? ""),
+      body_json: storedBodyJson(data.body_json),
       tags: ((data.column_tag as string[] | null) ?? []).join(", "),
     },
   });
@@ -48,9 +53,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const { slug } = await params;
 
   try {
-    const body = (await request.json()) as {
+    const body = (await request.json()) as BodyInput & {
       title?: string;
-      body_md?: string;
       date?: string;
       tags?: string;
       og_image?: string;
@@ -62,9 +66,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "タイトルを入力してください" }, { status: 400 });
     }
 
-    const bodyMd = (body.body_md ?? "").trim();
-    if (!bodyMd) {
-      return NextResponse.json({ error: "本文を入力してください" }, { status: 400 });
+    const resolved = resolveBodyInput(body);
+    if (!resolved.ok) {
+      return NextResponse.json({ error: resolved.error }, { status: 400 });
     }
 
     const dateInput = body.date?.trim() || new Date().toISOString();
@@ -82,7 +86,6 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     const month = monthKeyFromDate(dateIso);
     const tags = parseTagList(body.tags ?? "");
     const ogImage = (body.og_image ?? "").trim();
-    const bodyHtml = markdownToHtml(bodyMd);
     const now = new Date().toISOString();
 
     const { data: existing, error: findError } = await getSupabaseAdmin()
@@ -105,7 +108,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       column_month: [month],
       column_tag: tags,
       og_image: ogImage,
-      body_html: bodyHtml,
+      body_json: resolved.body_json,
+      body_html: resolved.body_html,
       status,
       published_at: status === "published" ? dateIso : null,
       updated_at: now,

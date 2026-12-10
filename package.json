@@ -16,7 +16,11 @@
     "migrate:top-images": "tsx scripts/migrate-to-supabase/upload-top-images.ts",
     "db:apply": "tsx scripts/admin/apply-sql.ts",
     "admin:create-user": "tsx scripts/admin/create-user.ts",
-    "db:types": "echo \"Run: npx supabase gen types typescript --project-id <id> > src/types/database.ts\""
+    "db:types": "echo \"Run: npx supabase gen types typescript --project-id <id> > src/types/database.ts\"",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "migrate:body-json": "tsx scripts/migrate-body-json.ts"
   },
   "dependencies": {
     "@google-analytics/data": "^6.1.0",
@@ -28,9 +32,11 @@
     "@tiptap/extension-link": "^3.28.0",
     "@tiptap/extension-placeholder": "^3.28.0",
     "@tiptap/extension-text-align": "3.28.0",
+    "@tiptap/html": "^3.28.0",
     "@tiptap/pm": "^3.28.0",
     "@tiptap/react": "^3.28.0",
     "@tiptap/starter-kit": "^3.28.0",
+    "@tiptap/suggestion": "^3.28.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "gray-matter": "^4.0.3",
@@ -60,9 +66,11 @@
     "dotenv": "^16.5.0",
     "eslint": "^9.27.0",
     "eslint-config-next": "^15.5.0",
+    "jsdom": "^31.1.0",
     "postcss": "^8.5.19",
     "tailwindcss": "^3.4.19",
     "tsx": "^4.19.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vitest": "^5.1.2"
   }
 }
