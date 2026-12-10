@@ -375,6 +375,18 @@ export function ColumnEditorForm({
     {focusMode && typeof document !== "undefined"
       ? createPortal(
           <div className="fixed inset-0 z-[220] flex flex-col border-0 bg-card">
+            {/* フォーム側のエラー表示はこの全画面の裏に隠れるので、ここにも出す */}
+            {error ? (
+              <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10 flex justify-center px-4">
+                <Alert
+                  variant="destructive"
+                  role="alert"
+                  className="pointer-events-auto w-auto max-w-xl bg-card shadow-md"
+                >
+                  {error}
+                </Alert>
+              </div>
+            ) : null}
             <AdminRichTextEditor
               ref={editorRef}
               id="column-body-focus"

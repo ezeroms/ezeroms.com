@@ -49,7 +49,10 @@ async function uploadVideo(
     return { error: "対応している動画は MP4 / WebM / MOV です" };
   }
   if (file.size > MAX_VIDEO_BYTES) {
-    return { error: "動画は 50MB までです" };
+    const mb = Math.round(file.size / 1024 / 1024);
+    return {
+      error: `動画は ${Math.round(MAX_VIDEO_BYTES / 1024 / 1024)}MB までです（選んだ動画は ${mb}MB）。書き出し直して小さくしてからお試しください。`,
+    };
   }
 
   const res = await fetch("/api/admin/diary/media/sign/", {
