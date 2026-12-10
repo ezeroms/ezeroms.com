@@ -51,7 +51,9 @@ export function parseBodyJson(input: unknown): ParseBodyJsonResult {
     const node = schema.nodeFromJSON(doc);
     node.check();
     // スキーマを通したものを正本にする（未知の属性などは落ちる）
-    return { ok: true, doc: node.toJSON() as BodyJson };
+    // ProseMirror の attrs は null プロトタイプのオブジェクト。Server Component から
+    // Client Component に渡せず、jsonb にも素直に入らないので、ふつうのオブジェクトにする
+    return { ok: true, doc: JSON.parse(JSON.stringify(node.toJSON())) as BodyJson };
   } catch (e) {
     return {
       ok: false,

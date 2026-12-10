@@ -78,3 +78,34 @@ describe("storedBodyJson", () => {
     },
   );
 });
+
+describe("storedBodyJson（管理画面の Server Component から Client に渡す値）", () => {
+  const allPlain = (v: unknown): boolean => {
+    if (Array.isArray(v)) return v.every(allPlain);
+    if (v && typeof v === "object") {
+      const proto = Object.getPrototypeOf(v);
+      return proto === Object.prototype && Object.values(v).every(allPlain);
+    }
+    return true;
+  };
+
+  it("ふつうのオブジェクトだけでできている（null プロトタイプを含まない）", () => {
+    const doc = storedBodyJson({
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "見出し" }] },
+        { type: "paragraph", content: [{ type: "text", text: "a", marks: [{ type: "link", attrs: { href: "https://example.com" } }] }] },
+        { type: "image", attrs: { src: "/a.png" } },
+        { type: "linkCard", attrs: { url: "https://example.com" } },
+        { type: "youtube", attrs: { videoId: "dQw4w9WgXcQ" } },
+      ],
+    });
+    expect(doc).not.toBeNull();
+    expect(allPlain(doc)).toBe(true);
+  });
+
+  it("renderBody の body_json もふつうのオブジェクト", () => {
+    const r = resolveBodyInput({ body_json: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] } });
+    expect(r.ok && allPlain(r.body_json)).toBe(true);
+  });
+});
