@@ -347,6 +347,9 @@ export function sanitizeBody(html: string): string {
       "iframe",
       "figure",
       "figcaption",
+      // 打ち消し線（エディタの ~~ → marked は <del>）
+      "del",
+      "s",
     ]),
     allowedAttributes: {
       ...sanitizeHtml.defaults.allowedAttributes,

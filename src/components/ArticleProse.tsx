@@ -214,7 +214,8 @@ function imageCaption(img: HTMLImageElement): string {
 
 function collectImages(root: HTMLElement): LightboxImage[] {
   return [...root.querySelectorAll("img")]
-    .filter((img) => !img.closest(".code-block"))
+    // リンクカードの OGP 画像は本文の写真ではないので、拡大表示の対象にしない
+    .filter((img) => !img.closest(".code-block") && !img.closest(".body-link-card"))
     .map((img) => ({
       src: img.currentSrc || img.src,
       alt: img.getAttribute("alt") ?? "",
@@ -273,7 +274,7 @@ export function ArticleProse({ html, className }: Props) {
     const img = target.closest("img");
     const root = ref.current;
     if (!img || !root || !root.contains(img)) return;
-    if (img.closest(".code-block")) return;
+    if (img.closest(".code-block") || img.closest(".body-link-card")) return;
     const src = img.currentSrc || img.src;
     if (!src) return;
 

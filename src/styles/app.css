@@ -113,3 +113,94 @@
   height: 352px;
 }
 
+
+/* Link cards in body HTML (公開ページと管理画面のエディタで共通) */
+.body-link-card {
+  margin: 1rem 0;
+}
+
+.body-link-card .body-link-card__link {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  min-height: 6rem;
+  border: 1px solid hsl(var(--border, 240 6% 90%));
+  border-radius: 0.5rem;
+  background: hsl(var(--card, 0 0% 100%));
+  color: inherit;
+  text-decoration: none !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.body-link-card .body-link-card__link:hover {
+  border-color: hsl(var(--border-hover, 245 5% 45%));
+}
+
+.body-link-card .body-link-card__body {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+}
+
+.body-link-card .body-link-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: hsl(var(--foreground, 240 10% 4%));
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.body-link-card .body-link-card__description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: hsl(var(--muted-foreground, 240 4% 38%));
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.body-link-card .body-link-card__site {
+  overflow: hidden;
+  color: hsl(var(--muted-foreground, 240 4% 38%));
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body-link-card .body-link-card__thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(36%, 14rem);
+  border-left: 1px solid hsl(var(--border, 240 6% 90%));
+  background: hsl(var(--muted, 60 8% 94%));
+}
+
+.body-link-card .body-link-card__thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  object-fit: cover;
+  opacity: 1 !important;
+}
+
+@media (max-width: 480px) {
+  .body-link-card .body-link-card__thumb {
+    width: 32%;
+  }
+
+  .body-link-card .body-link-card__description {
+    display: none;
+  }
+}

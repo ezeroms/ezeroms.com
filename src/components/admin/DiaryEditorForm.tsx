@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import type { JSONContent } from "@tiptap/react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import {
   AdminRichTextEditor,
@@ -64,6 +65,8 @@ export function DiaryFocusModeButton({
 export type DiaryEditorInitial = {
   slug: string;
   body_md: string;
+  /** 保存済みの本文 JSON（未移行の記事は null で、Markdown から開く） */
+  body_json?: JSONContent | null;
   date: string;
   tags: string;
   status: "published" | "draft";
@@ -115,6 +118,22 @@ export function DiaryEditorForm({
   }));
 
   const [bodyMd, setBodyMd] = useState(baseline.bodyMd);
+  /** エディタを作り直すとき（集中モードの切り替え）に渡す本文 JSON */
+  const [bodyJson, setBodyJson] = useState<JSONContent | null>(
+    initial?.body_json ?? null,
+  );
+  const baselineSyncedRef = useRef(false);
+
+  /**
+   * エディタで開いた直後の Markdown を変更検知の基準にする
+   * （保存済み Markdown とエディタの出力の細かな差で「未保存」にならないように）。
+   */
+  function onEditorReady(markdown: string) {
+    if (baselineSyncedRef.current) return;
+    baselineSyncedRef.current = true;
+    setBodyMd(markdown);
+    setBaseline((current) => ({ ...current, bodyMd: markdown }));
+  }
   const [date, setDate] = useState(baseline.date);
   const [tags, setTags] = useState(baseline.tags);
   const [ogImage, setOgImage] = useState(baseline.ogImage);
@@ -140,6 +159,8 @@ export function DiaryEditorForm({
   function setFocusMode(next: boolean) {
     const latest = editorRef.current?.getMarkdown();
     if (latest != null) setBodyMd(latest);
+    const latestJson = editorRef.current?.getJSON();
+    if (latestJson) setBodyJson(latestJson);
     if (onFocusModeChange) onFocusModeChange(next);
     else setInternalFocusMode(next);
   }
@@ -200,6 +221,7 @@ export function DiaryEditorForm({
     e.preventDefault();
     if (loading) return;
     const markdown = editorRef.current?.getMarkdown() ?? bodyMd;
+    const json = editorRef.current?.getJSON() ?? bodyJson;
     if (markdown !== bodyMd) setBodyMd(markdown);
     const nextDirty =
       markdown !== baseline.bodyMd ||
@@ -216,6 +238,7 @@ export function DiaryEditorForm({
     setLoading(true);
     try {
       const payload = {
+        body_json: json,
         body_md: markdown,
         date: new Date(date).toISOString(),
         tags,
@@ -239,6 +262,7 @@ export function DiaryEditorForm({
         return;
       }
       if (data.item?.slug) setSavedSlug(data.item.slug);
+      if (json) setBodyJson(json);
       setBaseline({
         bodyMd: markdown,
         date,
@@ -273,8 +297,11 @@ export function DiaryEditorForm({
             id="note-body"
             value={bodyMd}
             onChange={setBodyMd}
+            initialJson={bodyJson}
+            onReady={onEditorReady}
+            blocks
             disabled={loading}
-            placeholder="今日あったこと、考えたこと…"
+            placeholder="今日あったこと、考えたこと…（「/」でブロックを追加）"
             minHeightClassName="min-h-[240px]"
             allowVideo
             onUploadImage={uploadBodyImage}
@@ -357,8 +384,11 @@ export function DiaryEditorForm({
               id="note-body-focus"
               value={bodyMd}
               onChange={setBodyMd}
+              initialJson={bodyJson}
+              onReady={onEditorReady}
+              blocks
               disabled={loading}
-              placeholder="今日あったこと、考えたこと…"
+              placeholder="今日あったこと、考えたこと…（「/」でブロックを追加）"
               variant="document"
               minHeightClassName="min-h-[12rem]"
               allowVideo

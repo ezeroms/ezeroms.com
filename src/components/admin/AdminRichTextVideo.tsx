@@ -1,11 +1,11 @@
 "use client";
 
-import { Node, mergeAttributes } from "@tiptap/core";
 import {
   NodeViewWrapper,
   ReactNodeViewRenderer,
   type ReactNodeViewProps,
 } from "@tiptap/react";
+import { BodyVideo } from "@/lib/editor/extensions";
 
 function AdminRichTextVideoView({ node }: ReactNodeViewProps) {
   const src = node.attrs.src ?? "";
@@ -22,30 +22,8 @@ function AdminRichTextVideoView({ node }: ReactNodeViewProps) {
   );
 }
 
-export const EditorVideo = Node.create({
-  name: "video",
-  group: "block",
-  atom: true,
-  draggable: true,
-  addAttributes() {
-    return {
-      src: { default: null },
-    };
-  },
-  parseHTML() {
-    return [{ tag: "video[src]" }];
-  },
-  renderHTML({ HTMLAttributes }) {
-    return [
-      "video",
-      mergeAttributes(HTMLAttributes, {
-        controls: "true",
-        playsinline: "true",
-        preload: "metadata",
-        loop: "true",
-      }),
-    ];
-  },
+/** 動画ブロック（スキーマは共通の BodyVideo）。プレビュー付きのビューを足す。 */
+export const EditorVideo = BodyVideo.extend({
   addNodeView() {
     return ReactNodeViewRenderer(AdminRichTextVideoView);
   },

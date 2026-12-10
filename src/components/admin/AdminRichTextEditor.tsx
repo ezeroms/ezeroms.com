@@ -8,11 +8,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import Link from "@tiptap/extension-link";
+import {
+  EditorContent,
+  useEditor,
+  useEditorState,
+  type Editor,
+  type JSONContent,
+} from "@tiptap/react";
 import Placeholder from "@tiptap/extension-placeholder";
-import TextAlign from "@tiptap/extension-text-align";
 import {
   AlignCenter,
   AlignLeft,
@@ -29,6 +32,7 @@ import {
   List,
   ListOrdered,
   Minus,
+  PanelTop,
   Quote,
   SquareCode,
   Strikethrough,
@@ -36,6 +40,17 @@ import {
 import { AdminRichTextLinkModal } from "@/components/admin/AdminRichTextLinkModal";
 import { EditorImage } from "@/components/admin/AdminRichTextImage";
 import { EditorVideo } from "@/components/admin/AdminRichTextVideo";
+import { EditorLinkCard } from "@/components/admin/AdminRichTextLinkCard";
+import { BlockDragHandle } from "@/components/admin/editor/BlockDragHandle";
+import { SlashCommand } from "@/components/admin/editor/SlashCommand";
+import { BlockMoveKeymap } from "@/lib/editor/block-move";
+import { bodyExtensions } from "@/lib/editor/extensions";
+import { normalizeHttpUrl } from "@/lib/editor/link-card";
+import {
+  insertLinkCardHere,
+  insertYoutubeHere,
+  pasteUrlAsLinkCard,
+} from "@/lib/editor/paste-link-card";
 import { isVideoFile } from "@/lib/media/body-video";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -72,17 +87,19 @@ function pruneEmptyParagraphsBeforeImages(editor: Editor): number {
   return ranges.length;
 }
 
-/** autolink は維持しつつ、マーク終端で isActive が残り続けないようにする */
-const EditorLink = Link.extend({
-  inclusive() {
-    return false;
-  },
-});
-
 type Props = {
   id?: string;
   value: string;
   onChange: (markdown: string) => void;
+  /**
+   * 保存済みの本文 JSON。指定があれば value（Markdown）ではなくこれで開く。
+   * value は変更検知用に引き続き使う。
+   */
+  initialJson?: JSONContent | null;
+  /** ブロック編集（「/」メニュー・ドラッグ移動・URL 貼り付けでリンクカード） */
+  blocks?: boolean;
+  /** エディタを作った直後の Markdown（変更検知の基準をそろえる用） */
+  onReady?: (markdown: string) => void;
   disabled?: boolean;
   placeholder?: string;
   className?: string;
@@ -106,6 +123,8 @@ type Props = {
 
 export type AdminRichTextEditorHandle = {
   getMarkdown: () => string;
+  /** エディタの本文 JSON（まだ作られていなければ null） */
+  getJSON: () => JSONContent | null;
 };
 
 function ToolbarButton({
@@ -204,6 +223,9 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
       id,
       value,
       onChange,
+      initialJson,
+      blocks = false,
+      onReady,
       disabled = false,
       placeholder = "紹介文を入力…",
       className,
@@ -218,6 +240,11 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
     ref,
   ) {
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const blocksContainerRef = useRef<HTMLDivElement>(null);
+  const blocksRef = useRef(blocks);
+  blocksRef.current = blocks;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
   const [uploadingImage, setUploadingImage] = useState(false);
   const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [linkModalHref, setLinkModalHref] = useState("");
@@ -266,41 +293,31 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
-        // StarterKit 同梱の Link と二重登録しない
-        link: false,
-      }),
-      EditorLink.configure({
-        openOnClick: false,
-        autolink: true,
-        defaultProtocol: "https",
-        HTMLAttributes: {
-          // 色は親の [&_a] で制御。下線は付けない
-          class: null,
-        },
-      }),
-      EditorVideo,
-      EditorImage.configure({
-        inline: false,
-        allowBase64: false,
-        HTMLAttributes: {
-          class: "max-h-80 w-auto rounded-md",
-        },
-      }),
-      TextAlign.configure({
-        types: ["heading", "paragraph"],
-        alignments: ["left", "center", "right"],
-        defaultAlignment: "left",
-      }),
-      Placeholder.configure({
-        placeholder,
-        // カーソル位置以外の空行にも is-empty を付け、余白調整 CSS を効かせる
-        showOnlyCurrent: false,
-      }),
-    ],
-    content: markdownToEditorHtml(value),
+    extensions: bodyExtensions({
+      image: EditorImage,
+      video: EditorVideo,
+      linkCard: EditorLinkCard,
+      extra: [
+        Placeholder.configure({
+          placeholder,
+          // カーソル位置以外の空行にも is-empty を付け、余白調整 CSS を効かせる
+          showOnlyCurrent: false,
+        }),
+        ...(blocks
+          ? [
+              SlashCommand.configure({
+                onPickMedia: onUploadImage
+                  ? () => imageInputRef.current?.click()
+                  : undefined,
+                onRequestLinkCard: () => requestLinkCard(),
+                onRequestYoutube: () => requestYoutube(),
+              }),
+              BlockMoveKeymap,
+            ]
+          : []),
+      ],
+    }),
+    content: initialJson ?? markdownToEditorHtml(value),
     editable: !disabled,
     editorProps: {
       attributes: {
@@ -308,6 +325,8 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
         class: cn(
           "prose-body prose prose-sm max-w-none text-sm leading-relaxed text-foreground outline-none",
           variant === "document" ? "px-0 py-1" : "px-3 py-2",
+          // ブロックのドラッグハンドルを置く余白
+          blocks && "!pl-8",
           // 公開側 .prose-body と同じリスト（UA の 40px インデントを打ち消す）
           proseBodyListClass,
           "[&_ul]:ps-0 [&_ol]:ps-0 [&_ul]:ml-0 [&_ol]:ml-0 [&_ul]:list-none [&_ol]:list-none",
@@ -331,7 +350,18 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
         ),
       },
       handlePaste(_view, event) {
-        if (!uploadRef.current || !event.clipboardData) return false;
+        if (!event.clipboardData) return false;
+        const ed = editorRef.current;
+        if (
+          blocksRef.current &&
+          ed &&
+          !event.clipboardData.files.length &&
+          pasteUrlAsLinkCard(ed, event.clipboardData.getData("text/plain"))
+        ) {
+          event.preventDefault();
+          return true;
+        }
+        if (!uploadRef.current) return false;
         const files = Array.from(event.clipboardData.files).filter(
           (f) =>
             f.type.startsWith("image/") ||
@@ -355,6 +385,9 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
         return true;
       },
     },
+    onCreate: ({ editor: ed }) => {
+      onReadyRef.current?.(editorHtmlToMarkdown(ed.getHTML()));
+    },
     onUpdate: ({ editor: ed }) => {
       if (suppressOnChangeRef.current) return;
       emitMarkdown(ed);
@@ -373,6 +406,7 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
       if (!ed) return lastEmittedRef.current;
       return editorHtmlToMarkdown(ed.getHTML());
     },
+    getJSON: () => editorRef.current?.getJSON() ?? null,
   }));
 
   const toolbar = useEditorState({
@@ -443,6 +477,35 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
     setLinkModalOpen(false);
   }
 
+  /** URL を聞いてリンクカードを入れる */
+  function requestLinkCard() {
+    const ed = editorRef.current;
+    if (!ed) return;
+    const raw = window.prompt("リンクカードにする URL");
+    if (raw == null) return;
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    const url = normalizeHttpUrl(
+      /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`,
+    );
+    if (!url) {
+      window.alert("http(s) の URL を入力してください");
+      return;
+    }
+    insertLinkCardHere(ed, url);
+  }
+
+  /** YouTube の URL を聞いて埋め込みを入れる */
+  function requestYoutube() {
+    const ed = editorRef.current;
+    if (!ed) return;
+    const raw = window.prompt("YouTube の URL");
+    if (raw == null || !raw.trim()) return;
+    if (!insertYoutubeHere(ed, raw)) {
+      window.alert("YouTube の動画の URL を入力してください");
+    }
+  }
+
   function toggleCodeBlock() {
     if (!editor) return;
     if (editor.isActive("codeBlock")) {
@@ -466,6 +529,14 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
 
   const toolbarDisabled = disabled || !editor || uploadingImage;
   const isDocument = variant === "document";
+  const editorBody = blocks ? (
+    <div ref={blocksContainerRef} className="admin-rich-text__blocks relative">
+      <EditorContent editor={editor} />
+      <BlockDragHandle editor={editor} containerRef={blocksContainerRef} />
+    </div>
+  ) : (
+    <EditorContent editor={editor} />
+  );
 
   return (
     <div
@@ -654,6 +725,15 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
           >
             <Minus className="h-4 w-4" />
           </ToolbarButton>
+          {blocks ? (
+            <ToolbarButton
+              label="リンクカード"
+              disabled={toolbarDisabled}
+              onClick={requestLinkCard}
+            >
+              <PanelTop className="h-4 w-4" />
+            </ToolbarButton>
+          ) : null}
         </div>
         {toolbarEnd ? (
           <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
@@ -669,10 +749,10 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
         {isDocument ? (
           <div className={scrollInnerClassName}>
             {beforeContent}
-            <EditorContent editor={editor} />
+            {editorBody}
           </div>
         ) : (
-          <EditorContent editor={editor} />
+          editorBody
         )}
       </div>
       {uploadingImage ? (

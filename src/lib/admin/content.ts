@@ -50,6 +50,20 @@ export function markdownToHtml(md: string): string {
   return wrapTitledImagesAsFigures(applyBlankParagraphClass(html));
 }
 
+/**
+ * エディタ（turndown）が出した Markdown → 公開 HTML。
+ *
+ * markdownToHtml と違い、移行データ向けの補正（バックスラッシュ解除・
+ * フェンス整形）をかけない。turndown のエスケープ（`1\.` など）は意図したもので、
+ * 解除すると「1. 本文」がリストになるなど、書いた文字が化けるため。
+ */
+export function editorMarkdownToHtml(md: string): string {
+  const html = marked.parse(preprocessMarkdownMedia(md), {
+    async: false,
+  }) as string;
+  return wrapTitledImagesAsFigures(applyBlankParagraphClass(html));
+}
+
 /** Markdown → HTML without wrapping block `<p>` (for list item bodies). */
 export function inlineMarkdownToHtml(md: string): string {
   const html = markdownToHtml(md).trim();
