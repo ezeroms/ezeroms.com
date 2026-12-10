@@ -322,6 +322,8 @@ export const AdminRichTextEditor = forwardRef<AdminRichTextEditorHandle, Props>(
     editorProps: {
       attributes: {
         id: id ?? "",
+        // 日本語の文章に Firefox などのスペルチェックが赤い波線を大量に出すので切る
+        spellcheck: "false",
         class: cn(
           "prose-body prose prose-sm max-w-none text-sm leading-relaxed text-foreground outline-none",
           variant === "document" ? "px-0 py-1" : "px-3 py-2",

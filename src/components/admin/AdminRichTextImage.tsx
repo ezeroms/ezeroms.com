@@ -39,6 +39,7 @@ function AdminRichTextImageView({
         value={title}
         placeholder="注釈（任意）"
         aria-label="画像の注釈"
+        spellCheck={false}
         className={cn(
           "mt-1.5 w-full min-w-[10rem] border-0 bg-transparent px-1 py-0.5 text-center text-xs leading-relaxed text-muted-foreground shadow-none outline-none",
           "placeholder:text-muted-foreground/45",

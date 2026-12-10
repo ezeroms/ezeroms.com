@@ -263,6 +263,7 @@ export function ColumnEditorForm({
       placeholder="記事タイトル"
       aria-label="タイトル"
       required
+      spellCheck={false}
       className="m-0 w-full border-0 bg-transparent p-0 text-[1.65rem] font-semibold leading-snug tracking-tight text-foreground outline-none placeholder:text-muted-foreground"
       {...ignorePasswordManagersProps}
     />
@@ -283,6 +284,7 @@ export function ColumnEditorForm({
         <Input
           id="column-title"
           value={title}
+          spellCheck={false}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="記事タイトル"
           required
